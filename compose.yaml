@@ -1,0 +1,42 @@
+services:
+  heatsetu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: heatsetu:local
+    container_name: heatsetu
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      # PORT in .env controls the host-side port below. The container always
+      # listens on 8000, which keeps its health check and networking predictable.
+      PORT: "8000"
+      DATABASE_PATH: /data/heatsetu.db
+    expose:
+      - "8000"
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - heatsetu_data:/data
+    read_only: false
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 15s
+    labels:
+      caddy: $DOMAIN
+      caddy.reverse_proxy: "{{upstreams 8000}}"
+    networks:
+      - caddy
+
+volumes:
+  heatsetu_data:
+
+networks:
+  caddy:
+    # This deployment already runs Caddy on a Docker network named "caddy".
+    # Keeping the host port above also lets the ESP32 use the server's LAN IP.
+    external: true

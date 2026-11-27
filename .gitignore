@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+heatsetu.db
+heatsetu.db-shm
+heatsetu.db-wal
+heatsetu_data/
+.DS_Store
+HeatSetu/.pio/
+.pio/

@@ -1,0 +1,16 @@
+.env
+.venv/
+.pio/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.db
+*.db-shm
+*.db-wal
+.git/
+.DS_Store
+HeatSetu/
+tests/
+slide.pdf
+heatsetu.service
+README.md

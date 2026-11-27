@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#132a22">
+  <title>HeatSetu: Heat Stress Early Warning</title>
+  <style>
+    :root {
+      --ink: #17221e;
+      --muted: #617069;
+      --page: #f2f5f3;
+      --panel: #ffffff;
+      --line: #dce4df;
+      --brand: #143d30;
+      --green: #18864b;
+      --amber: #dc8d00;
+      --red: #d83a35;
+      --extreme: #7f1d4e;
+      --offline: #66706c;
+      --shadow: 0 7px 24px rgba(23, 43, 35, .08);
+    }
+
+    * { box-sizing: border-box; }
+    html { color-scheme: light; }
+    body {
+      margin: 0;
+      min-width: 300px;
+      background: var(--page);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.45;
+    }
+
+    button, input, select { font: inherit; }
+    button, select { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid rgba(36, 132, 91, .3);
+      outline-offset: 2px;
+    }
+
+    .topbar {
+      color: #fff;
+      background: linear-gradient(120deg, #102d24, #1e5845);
+      border-bottom: 4px solid #f2a81d;
+    }
+    .topbar-inner {
+      width: min(1180px, calc(100% - 28px));
+      margin: auto;
+      min-height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: #152b24;
+      background: #ffc34d;
+      font-size: 24px;
+      box-shadow: 0 0 0 4px rgba(255,255,255,.12);
+    }
+    .brand h1 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.8rem); letter-spacing: -.02em; }
+    .brand p { margin: 1px 0 0; color: #cce0d8; font-size: .82rem; }
+    .connection {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: #dbeae4;
+      font-size: .79rem;
+      white-space: nowrap;
+    }
+    .connection-dot { width: 9px; height: 9px; border-radius: 50%; background: #80d7a7; }
+    .connection.error .connection-dot { background: #ff7d77; }
+
+    main { width: min(1180px, calc(100% - 28px)); margin: 20px auto 26px; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 13px;
+    }
+    .device-picker { display: flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 700; }
+    select, input {
+      min-height: 40px;
+      border: 1px solid #cbd6d0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--ink);
+      background: #fff;
+    }
+    .updated { color: var(--muted); font-size: .78rem; }
+
+    .status-card {
+      --risk: var(--offline);
+      overflow: hidden;
+      border: 0;
+      border-radius: 15px;
+      color: #fff;
+      background: var(--risk);
+      box-shadow: var(--shadow);
+      transition: background .25s ease;
+    }
+    .status-card.green { --risk: var(--green); }
+    .status-card.amber { --risk: var(--amber); }
+    .status-card.red { --risk: var(--red); }
+    .status-card.extreme { --risk: var(--extreme); }
+    .status-card.error, .status-card.offline { --risk: var(--offline); }
+    .status-main { padding: clamp(18px, 4vw, 28px); }
+    .status-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .eyebrow { margin: 0 0 3px; color: rgba(255,255,255,.8); font-weight: 800; font-size: .72rem; letter-spacing: .11em; text-transform: uppercase; }
+    .risk-name { margin: 0; font-size: clamp(2rem, 9vw, 4.2rem); line-height: .98; letter-spacing: -.04em; text-transform: uppercase; }
+    .badges { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 28px;
+      padding: 4px 9px;
+      border: 1px solid rgba(255,255,255,.45);
+      border-radius: 999px;
+      background: rgba(0,0,0,.14);
+      font-size: .68rem;
+      font-weight: 900;
+      letter-spacing: .06em;
+    }
+    .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .badge.demo { background: #fff; color: #713b00; border-color: #fff; }
+    [hidden] { display: none !important; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(9px, 2.5vw, 20px);
+      margin-top: 24px;
+    }
+    .metric { min-width: 0; }
+    .metric-label { color: rgba(255,255,255,.78); font-size: clamp(.65rem, 2vw, .78rem); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+    .metric-value { display: block; overflow: hidden; font-size: clamp(1.6rem, 6vw, 3.2rem); font-weight: 800; line-height: 1.12; letter-spacing: -.04em; white-space: nowrap; text-overflow: ellipsis; }
+    .metric-unit { font-size: .48em; letter-spacing: 0; opacity: .85; }
+    .status-foot {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 7px 18px;
+      padding: 10px clamp(18px, 4vw, 28px);
+      background: rgba(0,0,0,.14);
+      font-size: .78rem;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(310px, .85fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .stack { display: grid; align-content: start; gap: 16px; min-width: 0; }
+    .panel {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 17px;
+      border-bottom: 1px solid var(--line);
+    }
+    .panel-head h2 { margin: 0; font-size: 1rem; }
+    .panel-note { color: var(--muted); font-size: .72rem; }
+    .panel-body { padding: 16px 17px; }
+
+    .chart-wrap { position: relative; width: 100%; height: 270px; }
+    #trend-chart { display: block; width: 100%; height: 100%; }
+    .legend { display: flex; gap: 14px; color: var(--muted); font-size: .74rem; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .legend i { width: 14px; height: 3px; display: inline-block; border-radius: 2px; }
+    .legend .temp { background: #e05245; }
+    .legend .wbgt { background: #2176ae; }
+
+    .table-wrap { max-width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .79rem; }
+    th, td { padding: 10px 11px; border-bottom: 1px solid #edf1ee; text-align: left; vertical-align: top; }
+    th { color: var(--muted); background: #fafcfb; font-size: .67rem; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .event-pill, .status-pill {
+      display: inline-block;
+      padding: 3px 7px;
+      border-radius: 999px;
+      font-size: .64rem;
+      font-weight: 900;
+      line-height: 1.2;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .event-pill.green, .event-pill.cleared, .status-pill.acked { color: #11683a; background: #dff4e8; }
+    .event-pill.amber { color: #7b4e00; background: #fff0cc; }
+    .event-pill.red, .event-pill.error, .event-pill.sensor_error { color: #9f211d; background: #ffe1df; }
+    .event-pill.extreme { color: #6b163e; background: #f4dce8; }
+    .event-pill.offline { color: #4e5753; background: #e7ebe9; }
+    .status-pill.pending { color: #815300; background: #ffefc7; }
+    .message-cell { min-width: 220px; }
+    .muted { color: var(--muted); }
+    .empty { padding: 24px 12px !important; color: var(--muted); text-align: center; }
+
+    .controls { display: grid; gap: 17px; }
+    .control-group { display: grid; gap: 9px; }
+    .control-group + .control-group { padding-top: 15px; border-top: 1px solid var(--line); }
+    .control-label { margin: 0; font-size: .77rem; font-weight: 850; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      min-height: 40px;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: #fff;
+      background: #28594a;
+      font-weight: 800;
+      font-size: .77rem;
+      transition: transform .08s ease, filter .15s ease;
+    }
+    .btn:hover { filter: brightness(1.06); }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { cursor: not-allowed; filter: grayscale(.5); opacity: .55; }
+    .btn.amber { background: var(--amber); }
+    .btn.red { background: var(--red); }
+    .btn.extreme { background: var(--extreme); }
+    .btn.secondary { color: #27483d; background: #e5eee9; }
+    .thresholds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .field label { display: block; margin-bottom: 4px; color: var(--muted); font-size: .66rem; font-weight: 800; text-transform: uppercase; }
+    .field input { width: 100%; min-width: 0; }
+    .token-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .7rem; }
+    .text-button { padding: 4px; border: 0; color: #235f4b; background: transparent; font-weight: 800; text-decoration: underline; }
+
+    .toast {
+      position: fixed;
+      z-index: 10;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      width: min(420px, calc(100% - 28px));
+      transform: translate(-50%, 20px);
+      padding: 11px 14px;
+      border-radius: 9px;
+      color: #fff;
+      background: #173d30;
+      box-shadow: 0 10px 35px rgba(0,0,0,.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s, transform .2s;
+      font-size: .82rem;
+      font-weight: 750;
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+    .toast.error { background: #9e2924; }
+
+    footer { width: min(1180px, calc(100% - 28px)); margin: 0 auto 28px; color: var(--muted); font-size: .72rem; text-align: center; }
+
+    @media (max-width: 800px) {
+      .dashboard-grid { grid-template-columns: 1fr; }
+      .topbar-inner { min-height: 68px; }
+      .brand p { display: none; }
+      .connection-text { display: none; }
+    }
+    @media (max-width: 470px) {
+      main { margin-top: 14px; }
+      .status-heading { align-items: center; }
+      .risk-name { font-size: 2.25rem; }
+      .metrics { margin-top: 19px; }
+      .metric-value { font-size: 1.75rem; }
+      .thresholds { grid-template-columns: 1fr; }
+      .field { display: grid; grid-template-columns: 82px 1fr; align-items: center; }
+      .field label { margin: 0; }
+      .chart-wrap { height: 235px; }
+      th, td { padding: 9px 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">☀</div>
+        <div>
+          <h1>HeatSetu</h1>
+          <p>Heat Stress Early Warning</p>
+        </div>
+      </div>
+      <div id="connection" class="connection" aria-live="polite">
+        <span class="connection-dot"></span>
+        <span class="connection-text">Connecting…</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <label class="device-picker" for="device-select">
+        Device
+        <select id="device-select" aria-label="Selected device">
+          <option value="">Waiting for data…</option>
+        </select>
+      </label>
+      <span id="updated" class="updated">Not updated yet</span>
+    </div>
+
+    <section id="status-card" class="status-card offline" aria-labelledby="risk-name">
+      <div class="status-main">
+        <div class="status-heading">
+          <div>
+            <p class="eyebrow">Current risk</p>
+            <h2 id="risk-name" class="risk-name">NO DATA</h2>
+          </div>
+          <div class="badges">
+            <span id="online-badge" class="badge">OFFLINE</span>
+            <span id="demo-badge" class="badge demo" hidden>DEMO MODE</span>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="metric">
+            <span class="metric-label">Temperature</span>
+            <strong id="temp-value" class="metric-value">—</strong>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Humidity</span>
+            <strong id="humidity-value" class="metric-value">—</strong>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Est. WBGT</span>
+            <strong id="wbgt-value" class="metric-value">—</strong>
+          </div>
+        </div>
+      </div>
+      <div class="status-foot">
+        <span id="last-seen">No readings received</span>
+        <span id="device-meta">RSSI — · 0 alerts today</span>
+      </div>
+    </section>
+
+    <div class="dashboard-grid">
+      <div class="stack">
+        <section class="panel" aria-labelledby="chart-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="chart-title">Last 15 minutes</h2>
+              <span class="panel-note">Device-reported values in °C</span>
+            </div>
+            <div class="legend" aria-hidden="true">
+              <span><i class="temp"></i>Temp</span>
+              <span><i class="wbgt"></i>Est. WBGT</span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="chart-wrap">
+              <canvas id="trend-chart" role="img" aria-label="Temperature and estimated WBGT trend"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="alerts-title">
+          <div class="panel-head">
+            <h2 id="alerts-title">Alert log</h2>
+            <span class="panel-note">Newest first</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Time</th><th>Level</th><th>Event</th><th>Message</th></tr></thead>
+              <tbody id="alerts-body"><tr><td colspan="4" class="empty">No alerts yet</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <aside class="stack">
+        <section class="panel" aria-labelledby="controls-title">
+          <div class="panel-head">
+            <h2 id="controls-title">Device controls</h2>
+            <span class="panel-note">Commands are queued</span>
+          </div>
+          <div class="panel-body controls">
+            <div class="control-group">
+              <p class="control-label">Send 30-second test alert</p>
+              <div class="button-row">
+                <button class="btn amber test-alert" data-level="amber">Amber</button>
+                <button class="btn red test-alert" data-level="red">Red</button>
+                <button class="btn extreme test-alert" data-level="extreme">Extreme</button>
+              </div>
+            </div>
+
+            <form id="threshold-form" class="control-group">
+              <p class="control-label">Change estimated WBGT thresholds</p>
+              <div class="thresholds">
+                <div class="field"><label for="amber-input">Amber °C</label><input id="amber-input" type="number" min="10" max="60" step="0.1" value="28.0" required></div>
+                <div class="field"><label for="red-input">Red °C</label><input id="red-input" type="number" min="10" max="60" step="0.1" value="31.0" required></div>
+                <div class="field"><label for="extreme-input">Extreme °C</label><input id="extreme-input" type="number" min="10" max="60" step="0.1" value="33.0" required></div>
+              </div>
+              <div><button class="btn" type="submit">Queue new thresholds</button></div>
+            </form>
+
+            <div class="control-group">
+              <p class="control-label">Buzzer</p>
+              <div><button id="mute-button" class="btn secondary">Mute buzzer 10 min</button></div>
+            </div>
+
+            <div class="token-line">
+              <span id="token-status">Admin token not saved</span>
+              <button id="token-button" class="text-button" type="button">Set token</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="commands-title">
+          <div class="panel-head">
+            <h2 id="commands-title">Command status</h2>
+            <span class="panel-note">Latest 20</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Command</th><th>Created</th><th>Status</th></tr></thead>
+              <tbody id="commands-body"><tr><td colspan="3" class="empty">Set the admin token to view commands</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <footer>Prototype: estimated shade WBGT from temperature and humidity (no radiant heat).</footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    "use strict";
+
+    const POLL_MS = 4000;
+    const ADMIN_KEY = "heatsetu_admin_token";
+    const DEVICE_KEY = "heatsetu_device";
+    const els = Object.fromEntries([
+      "connection", "updated", "device-select", "status-card", "risk-name",
+      "online-badge", "demo-badge", "temp-value", "humidity-value", "wbgt-value",
+      "last-seen", "device-meta", "alerts-body", "commands-body", "trend-chart",
+      "token-status", "token-button", "threshold-form", "mute-button", "toast"
+    ].map(id => [id, document.getElementById(id)]));
+
+    let selectedDevice = localStorage.getItem(DEVICE_KEY) || "node1";
+    let latestReadings = [];
+    let refreshBusy = false;
+    let toastTimer = 0;
+
+    function escapeText(value) {
+      return String(value ?? "");
+    }
+
+    function displayNumber(value, digits, unit) {
+      if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
+      return `${Number(value).toFixed(digits)}<span class="metric-unit">${unit}</span>`;
+    }
+
+    function relativeSeen(seconds) {
+      if (!Number.isFinite(seconds)) return "No readings received";
+      if (seconds < 2) return "Last seen just now";
+      if (seconds < 60) return `Last seen ${Math.floor(seconds)} seconds ago`;
+      const minutes = Math.floor(seconds / 60);
+      return `Last seen ${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+    }
+
+    function shortTime(iso) {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return "—";
+      return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function commandTime(iso) {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return "—";
+      return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    async function fetchJson(url, options = {}) {
+      const response = await fetch(url, { cache: "no-store", ...options });
+      let body = null;
+      try { body = await response.json(); } catch (_) { /* handled below */ }
+      if (!response.ok) {
+        let message = body?.detail || `Request failed (${response.status})`;
+        if (Array.isArray(message)) message = message.map(item => item.msg).join("; ");
+        throw new Error(message);
+      }
+      return body;
+    }
+
+    function setConnection(ok, text) {
+      els.connection.classList.toggle("error", !ok);
+      els.connection.querySelector(".connection-text").textContent = text;
+    }
+
+    function updateDeviceOptions(devices) {
+      const ids = devices.map(device => device.device_id);
+      if (!ids.length) {
+        els["device-select"].innerHTML = '<option value="">Waiting for data…</option>';
+        selectedDevice = "";
+        return;
+      }
+      if (!ids.includes(selectedDevice)) selectedDevice = ids[0];
+      els["device-select"].replaceChildren(...ids.map(id => {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = id;
+        option.selected = id === selectedDevice;
+        return option;
+      }));
+      localStorage.setItem(DEVICE_KEY, selectedDevice);
+    }
+
+    function renderStatus(status) {
+      const latest = status?.latest;
+      const online = Boolean(status?.online);
+      const risk = latest ? latest.risk : "offline";
+      const cardClass = online ? risk : "offline";
+      els["status-card"].className = `status-card ${cardClass}`;
+      els["risk-name"].textContent = latest ? (online ? risk : "OFFLINE") : "NO DATA";
+      els["online-badge"].textContent = online ? "ONLINE" : "OFFLINE";
+      els["demo-badge"].hidden = !latest?.demo_mode;
+      els["temp-value"].innerHTML = displayNumber(latest?.temp_c, 1, "°C");
+      els["humidity-value"].innerHTML = displayNumber(latest?.humidity, 0, "%");
+      els["wbgt-value"].innerHTML = displayNumber(latest?.wbgt_est, 1, "°C");
+      els["last-seen"].textContent = relativeSeen(Number(status?.last_seen_seconds_ago));
+      const rssi = latest?.rssi === undefined ? "—" : `${latest.rssi} dBm`;
+      const count = status?.alerts_today ?? 0;
+      els["device-meta"].textContent = `RSSI ${rssi} · ${count} alert${count === 1 ? "" : "s"} today`;
+    }
+
+    function renderNoData() {
+      renderStatus(null);
+      latestReadings = [];
+      drawChart();
+    }
+
+    function alertPillClass(alert) {
+      if (alert.event === "cleared" || alert.event === "back_online") return "cleared";
+      if (alert.event === "offline") return "offline";
+      if (alert.event === "sensor_error") return "sensor_error";
+      return alert.level || "offline";
+    }
+
+    function renderAlerts(alerts) {
+      if (!alerts.length) {
+        els["alerts-body"].innerHTML = '<tr><td colspan="4" class="empty">No alerts yet</td></tr>';
+        return;
+      }
+      els["alerts-body"].replaceChildren(...alerts.map(alert => {
+        const row = document.createElement("tr");
+        const time = document.createElement("td");
+        time.textContent = shortTime(alert.created_at);
+        time.title = alert.created_at;
+        const level = document.createElement("td");
+        const levelPill = document.createElement("span");
+        levelPill.className = `event-pill ${alertPillClass(alert)}`;
+        levelPill.textContent = alert.level || "info";
+        level.append(levelPill);
+        const event = document.createElement("td");
+        event.textContent = String(alert.event).replaceAll("_", " ");
+        const message = document.createElement("td");
+        message.className = "message-cell";
+        message.textContent = alert.message;
+        row.append(time, level, event, message);
+        return row;
+      }));
+    }
+
+    function commandSummary(command) {
+      if (command.type === "test_alert") return `Test: ${command.level}`;
+      if (command.type === "mute") return `Mute: ${command.minutes} min`;
+      if (command.type === "set_thresholds") {
+        return `Thresholds: ${command.amber}/${command.red}/${command.extreme}`;
+      }
+      return command.type;
+    }
+
+    function renderCommands(commands, hasToken = true) {
+      const own = commands.filter(command => !selectedDevice || command.device_id === selectedDevice);
+      if (!hasToken) {
+        els["commands-body"].innerHTML = '<tr><td colspan="3" class="empty">Set the admin token to view commands</td></tr>';
+        return;
+      }
+      if (!own.length) {
+        els["commands-body"].innerHTML = '<tr><td colspan="3" class="empty">No commands queued yet</td></tr>';
+        return;
+      }
+      els["commands-body"].replaceChildren(...own.map(command => {
+        const row = document.createElement("tr");
+        const detail = document.createElement("td");
+        detail.textContent = commandSummary(command);
+        const created = document.createElement("td");
+        created.textContent = commandTime(command.created_at);
+        const status = document.createElement("td");
+        const pill = document.createElement("span");
+        pill.className = `status-pill ${command.status}`;
+        pill.textContent = command.status === "acked" ? "Acknowledged" : "Pending";
+        status.append(pill);
+        row.append(detail, created, status);
+        return row;
+      }));
+    }
+
+    function niceBounds(values) {
+      if (!values.length) return [20, 40];
+      let low = Math.floor(Math.min(...values) - 1);
+      let high = Math.ceil(Math.max(...values) + 1);
+      if (high - low < 8) {
+        const middle = (low + high) / 2;
+        low = Math.floor(middle - 4);
+        high = Math.ceil(middle + 4);
+      }
+      return [low, high];
+    }
+
+    function drawChart() {
+      const canvas = els["trend-chart"];
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * ratio);
+      canvas.height = Math.round(rect.height * ratio);
+      const ctx = canvas.getContext("2d");
+      ctx.scale(ratio, ratio);
+      const width = rect.width;
+      const height = rect.height;
+      const margin = { top: 10, right: 10, bottom: 26, left: 39 };
+      const plotW = width - margin.left - margin.right;
+      const plotH = height - margin.top - margin.bottom;
+      ctx.clearRect(0, 0, width, height);
+
+      const now = Date.now();
+      const start = now - 15 * 60 * 1000;
+      const points = latestReadings
+        .map(item => ({ ...item, time: new Date(item.received_at).getTime() }))
+        .filter(item => Number.isFinite(item.time) && item.time >= start && item.time <= now + 10000);
+      const values = points.flatMap(item => [item.temp_c, item.wbgt_est])
+        .map(Number).filter(Number.isFinite);
+      const [yMin, yMax] = niceBounds(values);
+      const x = time => margin.left + ((time - start) / (now - start)) * plotW;
+      const y = value => margin.top + (1 - (value - yMin) / (yMax - yMin)) * plotH;
+
+      ctx.lineWidth = 1;
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillStyle = "#69756f";
+      ctx.strokeStyle = "#e5ebe7";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= 4; i++) {
+        const value = yMin + (yMax - yMin) * (i / 4);
+        const py = y(value);
+        ctx.beginPath();
+        ctx.moveTo(margin.left, py);
+        ctx.lineTo(width - margin.right, py);
+        ctx.stroke();
+        ctx.fillText(value.toFixed(0), margin.left - 7, py);
+      }
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      [15, 10, 5, 0].forEach(minutesAgo => {
+        const time = now - minutesAgo * 60 * 1000;
+        const label = minutesAgo ? `-${minutesAgo}m` : "now";
+        ctx.fillText(label, x(time), height - margin.bottom + 7);
+      });
+
+      function line(field, colour) {
+        let drawing = false;
+        ctx.beginPath();
+        for (const point of points) {
+          const value = Number(point[field]);
+          if (!Number.isFinite(value)) { drawing = false; continue; }
+          if (!drawing) { ctx.moveTo(x(point.time), y(value)); drawing = true; }
+          else ctx.lineTo(x(point.time), y(value));
+        }
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+      line("temp_c", "#e05245");
+      line("wbgt_est", "#2176ae");
+
+      if (!values.length) {
+        ctx.fillStyle = "#77847e";
+        ctx.font = "13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Waiting for readings…", margin.left + plotW / 2, margin.top + plotH / 2);
+      }
+    }
+
+    function getAdminToken(ask = false) {
+      let token = localStorage.getItem(ADMIN_KEY) || "";
+      if (!token && ask) {
+        token = window.prompt("Enter the HeatSetu admin token. It will be saved only in this browser.")?.trim() || "";
+        if (token) localStorage.setItem(ADMIN_KEY, token);
+      }
+      updateTokenStatus();
+      return token;
+    }
+
+    function updateTokenStatus() {
+      const saved = Boolean(localStorage.getItem(ADMIN_KEY));
+      els["token-status"].textContent = saved ? "Admin token saved on this device" : "Admin token not saved";
+      els["token-button"].textContent = saved ? "Change token" : "Set token";
+    }
+
+    function notify(message, isError = false) {
+      clearTimeout(toastTimer);
+      els.toast.textContent = message;
+      els.toast.className = `toast show${isError ? " error" : ""}`;
+      toastTimer = setTimeout(() => { els.toast.className = "toast"; }, 3200);
+    }
+
+    async function postCommand(payload) {
+      if (!selectedDevice) throw new Error("No device has reported yet");
+      const token = getAdminToken(true);
+      if (!token) throw new Error("An admin token is required");
+      try {
+        const result = await fetchJson("/api/commands", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Admin-Token": token },
+          body: JSON.stringify({ device_id: selectedDevice, ...payload })
+        });
+        notify(`Command #${result.id} queued for ${selectedDevice}`);
+        await refreshCommandHistory();
+      } catch (error) {
+        if (/token|401|unauthorized/i.test(error.message)) {
+          localStorage.removeItem(ADMIN_KEY);
+          updateTokenStatus();
+        }
+        throw error;
+      }
+    }
+
+    async function refreshCommandHistory() {
+      const token = getAdminToken(false);
+      if (!token) { renderCommands([], false); return; }
+      try {
+        const data = await fetchJson("/api/commands/history?limit=20", {
+          headers: { "X-Admin-Token": token }
+        });
+        renderCommands(data.commands);
+      } catch (error) {
+        if (/token|401|unauthorized/i.test(error.message)) {
+          localStorage.removeItem(ADMIN_KEY);
+          updateTokenStatus();
+          renderCommands([], false);
+        }
+      }
+    }
+
+    async function refresh() {
+      if (refreshBusy) return;
+      refreshBusy = true;
+      try {
+        const [statusData, alertData] = await Promise.all([
+          fetchJson("/api/status"),
+          fetchJson("/api/alerts?limit=50")
+        ]);
+        updateDeviceOptions(statusData.devices);
+        const status = statusData.devices.find(item => item.device_id === selectedDevice);
+        if (status) {
+          renderStatus(status);
+          const readingData = await fetchJson(`/api/readings?device_id=${encodeURIComponent(selectedDevice)}&limit=300`);
+          latestReadings = readingData.readings;
+          drawChart();
+        } else {
+          renderNoData();
+        }
+        renderAlerts(alertData.alerts);
+        await refreshCommandHistory();
+        const now = new Date();
+        els.updated.textContent = `Updated ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+        setConnection(true, "Dashboard connected");
+      } catch (error) {
+        setConnection(false, "Server connection lost");
+        els.updated.textContent = "Refresh failed — retrying";
+        console.warn("HeatSetu refresh failed", error);
+      } finally {
+        refreshBusy = false;
+      }
+    }
+
+    els["device-select"].addEventListener("change", () => {
+      selectedDevice = els["device-select"].value;
+      localStorage.setItem(DEVICE_KEY, selectedDevice);
+      refresh();
+    });
+
+    document.querySelectorAll(".test-alert").forEach(button => {
+      button.addEventListener("click", async () => {
+        try { await postCommand({ type: "test_alert", level: button.dataset.level }); }
+        catch (error) { notify(error.message, true); }
+      });
+    });
+
+    els["threshold-form"].addEventListener("submit", async event => {
+      event.preventDefault();
+      const amber = Number(document.getElementById("amber-input").value);
+      const red = Number(document.getElementById("red-input").value);
+      const extreme = Number(document.getElementById("extreme-input").value);
+      if (!(amber < red && red < extreme)) {
+        notify("Thresholds must satisfy amber < red < extreme", true);
+        return;
+      }
+      try { await postCommand({ type: "set_thresholds", amber, red, extreme }); }
+      catch (error) { notify(error.message, true); }
+    });
+
+    els["mute-button"].addEventListener("click", async () => {
+      try { await postCommand({ type: "mute", minutes: 10 }); }
+      catch (error) { notify(error.message, true); }
+    });
+
+    els["token-button"].addEventListener("click", () => {
+      const existing = localStorage.getItem(ADMIN_KEY) || "";
+      const token = window.prompt("Enter the HeatSetu admin token. Leave blank to remove it.", existing)?.trim();
+      if (token === undefined) return;
+      if (token) localStorage.setItem(ADMIN_KEY, token);
+      else localStorage.removeItem(ADMIN_KEY);
+      updateTokenStatus();
+      refreshCommandHistory();
+    });
+
+    window.addEventListener("resize", drawChart);
+    updateTokenStatus();
+    drawChart();
+    refresh();
+    setInterval(refresh, POLL_MS);
+  </script>
+</body>
+</html>
